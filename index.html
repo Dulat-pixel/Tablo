@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#1a1a2e">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="mobile-web-app-capable" content="yes">
+    <title>Tablo</title>
+    <link rel="manifest" href="manifest.json">
+    <style>
+        /* === RESET & BASE === */
+        *,
+        *::before,
+        *::after {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html,
+        body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            touch-action: none;
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            user-select: none;
+            background: #111;
+            font-family: 'Impact', 'Arial Black', sans-serif;
+        }
+
+        /* === LANDSCAPE LOCK === */
+        @media screen and (orientation: portrait) {
+            #rotate-hint {
+                display: flex;
+            }
+            #scoreboard-app {
+                display: none;
+            }
+        }
+
+        #rotate-hint {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            background: #1a1a2e;
+            color: #fff;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            font-size: 2rem;
+            text-align: center;
+            padding: 2rem;
+        }
+
+        #rotate-hint .icon {
+            font-size: 4rem;
+            margin-bottom: 1rem;
+            animation: rotatePhone 2s ease-in-out infinite;
+        }
+
+        @keyframes rotatePhone {
+            0%,
+            100% {
+                transform: rotate(0deg);
+            }
+            50% {
+                transform: rotate(90deg);
+            }
+        }
+
+        /* === MAIN APP CONTAINER === */
+        #scoreboard-app {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            position: relative;
+        }
+
+        /* === SIDES === */
+        .side {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .side--left {
+            background: linear-gradient(135deg, #0d47a1, #1565c0, #1976d2);
+        }
+
+        .side--right {
+            background: linear-gradient(135deg, #b71c1c, #d32f2f, #e53935);
+        }
+
+        /* vertical divider line */
+        .divider {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            left: 50%;
+            width: 4px;
+            background: rgba(255, 255, 255, 0.3);
+            transform: translateX(-50%);
+            z-index: 5;
+            pointer-events: none;
+        }
+
+        /* === SCORE NUMBER === */
+        .score {
+            font-size: min(80vw, 80vh);
+            font-weight: 900;
+            color: #fff;
+            text-shadow:
+                0 4px 8px rgba(0, 0, 0, 0.4),
+                0 0 40px rgba(255, 255, 255, 0.1);
+            letter-spacing: 0.05em;
+            font-variant-numeric: tabular-nums;
+            transition: transform 0.15s ease-out;
+            position: relative;
+            z-index: 2;
+        }
+
+        .score:active {
+            transform: scale(0.95);
+        }
+
+        /* === SWIPE FEEDBACK === */
+        .swipe-indicator {
+            position: absolute;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: rgba(255, 255, 255, 0.15);
+            font-size: 1.2rem;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        /* === TOUCH FLASH === */
+        .touch-flash {
+            position: absolute;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.15);
+            pointer-events: none;
+            z-index: 10;
+            animation: flashFade 0.6s ease-out forwards;
+        }
+
+        @keyframes flashFade {
+            0% {
+                transform: scale(0);
+                opacity: 1;
+            }
+            100% {
+                transform: scale(4);
+                opacity: 0;
+            }
+        }
+
+        /* === INCREMENT FLASH (circular wave) === */
+        .increment-flash {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 3;
+            background: rgba(255, 255, 255, 0.08);
+            animation: incFlash 0.4s ease-out forwards;
+        }
+
+        @keyframes incFlash {
+            0% {
+                opacity: 1;
+            }
+            100% {
+                opacity: 0;
+            }
+        }
+
+        /* === RESET BUTTON === */
+        .reset-btn {
+            position: absolute;
+            bottom: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 20;
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            color: #fff;
+            font-size: 0.85rem;
+            font-weight: 600;
+            padding: 8px 20px;
+            border-radius: 30px;
+            cursor: pointer;
+            touch-action: manipulation;
+            transition: background 0.2s, transform 0.1s;
+            letter-spacing: 0.04em;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        .reset-btn:active {
+            background: rgba(255, 255, 255, 0.3);
+            transform: translateX(-50%) scale(0.93);
+        }
+
+        /* === SIDE LABEL (optional) */
+        .side-label {
+            position: absolute;
+            bottom: 70px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: rgba(255, 255, 255, 0.2);
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.2em;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        /* === SCROLLBAR HIDE === */
+        ::-webkit-scrollbar {
+            display: none;
+        }
+
+        /* === PWA fullscreen safety === */
+        @media (display-mode: standalone) {
+            body {
+                padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <!-- rotate hint (shown in portrait) -->
+    <div id="rotate-hint">
+        <div class="icon">📱</div>
+        <div>Пожалуйста, поверните<br>телефон горизонтально</div>
+        <div style="font-size:1rem; margin-top:1rem; opacity:0.6;">(ландшафтный режим)</div>
+    </div>
+
+    <!-- main app -->
+    <div id="scoreboard-app">
+        <!-- divider line -->
+        <div class="divider"></div>
+
+        <!-- LEFT SIDE (Blue / Команда 1) -->
+        <div class="side side--left" id="side-left">
+            <div class="swipe-indicator">⬇ +1</div>
+            <div class="score" id="score-left">00</div>
+            <div class="swipe-indicator" style="bottom: 70px; top: auto;">⬆ -1</div>
+            <div class="side-label">Команда 1</div>
+        </div>
+
+        <!-- RIGHT SIDE (Red / Команда 2) -->
+        <div class="side side--right" id="side-right">
+            <div class="swipe-indicator">⬇ +1</div>
+            <div class="score" id="score-right">00</div>
+            <div class="swipe-indicator" style="bottom: 70px; top: auto;">⬆ -1</div>
+            <div class="side-label">Команда 2</div>
+        </div>
+
+        <!-- RESET BUTTON -->
+        <button class="reset-btn" id="reset-btn">⟳ Сброс</button>
+    </div>
+
+    <script>
+        (function() {
+            'use strict';
+
+            // ============== STATE ==============
+            const state = {
+                left: 0,
+                right: 0,
+            };
+
+            const MIN = 0;
+            const MAX = 99;
+
+            // DOM refs
+            const leftEl = document.getElementById('score-left');
+            const rightEl = document.getElementById('score-right');
+            const sideLeft = document.getElementById('side-left');
+            const sideRight = document.getElementById('side-right');
+            const resetBtn = document.getElementById('reset-btn');
+
+            // ============== FORMAT ==============
+            function formatScore(n) {
+                return String(n).padStart(2, '0');
+            }
+
+            // ============== UPDATE DISPLAY ==============
+            function updateDisplay() {
+                leftEl.textContent = formatScore(state.left);
+                rightEl.textContent = formatScore(state.right);
+            }
+
+            // ============== INCREMENT ==============
+            function increment(side) {
+                if (side === 'left') {
+                    if (state.left < MAX) {
+                        state.left++;
+                        leftEl.textContent = formatScore(state.left);
+                        flashEffect(sideLeft);
+                    } else {
+                        // already at max – quick shake feedback
+                        shakeEl(leftEl);
+                    }
+                } else {
+                    if (state.right < MAX) {
+                        state.right++;
+                        rightEl.textContent = formatScore(state.right);
+                        flashEffect(sideRight);
+                    } else {
+                        shakeEl(rightEl);
+                    }
+                }
+            }
+
+            // ============== DECREMENT ==============
+            function decrement(side) {
+                if (side === 'left') {
+                    if (state.left > MIN) {
+                        state.left--;
+                        leftEl.textContent = formatScore(state.left);
+                        flashEffect(sideLeft);
+                    } else {
+                        shakeEl(leftEl);
+                    }
+                } else {
+                    if (state.right > MIN) {
+                        state.right--;
+                        rightEl.textContent = formatScore(state.right);
+                        flashEffect(sideRight);
+                    } else {
+                        shakeEl(rightEl);
+                    }
+                }
+            }
+
+            // ============== RESET ==============
+            function resetAll() {
+                state.left = 0;
+                state.right = 0;
+                updateDisplay();
+                // haptic-like flash on both sides
+                flashEffect(sideLeft);
+                flashEffect(sideRight);
+                // quick pulse on reset button
+                resetBtn.style.transform = 'translateX(-50%) scale(0.9)';
+                setTimeout(() => {
+                    resetBtn.style.transform = 'translateX(-50%) scale(1)';
+                }, 120);
+            }
+
+            // ============== VISUAL FEEDBACK ==============
+            function flashEffect(parent) {
+                const flash = document.createElement('div');
+                flash.className = 'increment-flash';
+                parent.appendChild(flash);
+                setTimeout(() => flash.remove(), 400);
+            }
+
+            function shakeEl(el) {
+                el.style.transform = 'scale(1.05)';
+                setTimeout(() => {
+                    el.style.transform = 'scale(1)';
+                }, 120);
+            }
+
+            function createTouchFlash(e, parent) {
+                const rect = parent.getBoundingClientRect();
+                const touch = e.touches ? e.touches[0] : e;
+                const x = touch.clientX - rect.left;
+                const y = touch.clientY - rect.top;
+                const dot = document.createElement('div');
+                dot.className = 'touch-flash';
+                const size = 60;
+                dot.style.width = size + 'px';
+                dot.style.height = size + 'px';
+                dot.style.left = (x - size / 2) + 'px';
+                dot.style.top = (y - size / 2) + 'px';
+                parent.appendChild(dot);
+                setTimeout(() => dot.remove(), 600);
+            }
+
+            // ============== SWIPE DETECTION ==============
+            // long swipe = top to bottom covering > 50% of screen height
+            const SWIPE_THRESHOLD_RATIO = 0.45;
+
+            let touchStartY = null;
+            let touchStartX = null;
+            let swipeActive = false;
+            let activeSide = null;
+
+            function detectSideFromPoint(x) {
+                const half = window.innerWidth / 2;
+                return x < half ? 'left' : 'right';
+            }
+
+            function handleTouchStart(e) {
+                const touch = e.touches[0];
+                touchStartY = touch.clientY;
+                touchStartX = touch.clientX;
+                swipeActive = true;
+                activeSide = detectSideFromPoint(touch.clientX);
+                // small touch feedback dot
+                const parent = activeSide === 'left' ? sideLeft : sideRight;
+                createTouchFlash(e, parent);
+            }
+
+            function handleTouchMove(e) {
+                // prevent default to avoid scrolling / zooming
+                e.preventDefault();
+            }
+
+            function handleTouchEnd(e) {
+                if (!swipeActive || touchStartY === null) {
+                    resetSwipe();
+                    return;
+                }
+
+                // We need the changed touch
+                const touch = e.changedTouches[0];
+                const endY = touch.clientY;
+                const endX = touch.clientX;
+
+                // horizontal drift guard: if user swiped too far sideways, ignore
+                const dx = Math.abs(endX - touchStartX);
+                const dy = endY - touchStartY; // positive = downward
+
+                const screenHeight = window.innerHeight;
+                const threshold = screenHeight * SWIPE_THRESHOLD_RATIO;
+
+                // Must be a long swipe (> threshold), and not too much horizontal drift
+                const absDy = Math.abs(dy);
+                if (absDy >= threshold && dx < absDy * 0.8) {
+                    const side = detectSideFromPoint(touchStartX);
+                    if (dy >= 0) {
+                        // Swipe DOWN → increase score
+                        increment(side);
+                    } else {
+                        // Swipe UP → decrease score
+                        decrement(side);
+                    }
+                }
+
+                resetSwipe();
+            }
+
+            function handleTouchCancel() {
+                resetSwipe();
+            }
+
+            function resetSwipe() {
+                touchStartY = null;
+                touchStartX = null;
+                swipeActive = false;
+                activeSide = null;
+            }
+
+            // ============== MOUSE SUPPORT (for testing on desktop) ==============
+            let mouseDownY = null;
+            let mouseDownX = null;
+            let mouseActive = false;
+
+            function handleMouseDown(e) {
+                mouseDownY = e.clientY;
+                mouseDownX = e.clientX;
+                mouseActive = true;
+                const side = detectSideFromPoint(e.clientX);
+                const parent = side === 'left' ? sideLeft : sideRight;
+                createTouchFlash(e, parent);
+                e.preventDefault();
+            }
+
+            function handleMouseMove(e) {
+                if (mouseActive) e.preventDefault();
+            }
+
+            function handleMouseUp(e) {
+                if (!mouseActive || mouseDownY === null) {
+                    resetMouse();
+                    return;
+                }
+
+                const endY = e.clientY;
+                const endX = e.clientX;
+                const dx = Math.abs(endX - mouseDownX);
+                const dy = endY - mouseDownY;
+
+                const screenHeight = window.innerHeight;
+                const threshold = screenHeight * SWIPE_THRESHOLD_RATIO;
+                const absDy = Math.abs(dy);
+
+                if (absDy >= threshold && dx < absDy * 0.8) {
+                    const side = detectSideFromPoint(mouseDownX);
+                    if (dy >= 0) {
+                        increment(side);
+                    } else {
+                        decrement(side);
+                    }
+                }
+
+                resetMouse();
+            }
+
+            function resetMouse() {
+                mouseDownY = null;
+                mouseDownX = null;
+                mouseActive = false;
+            }
+
+            // ============== RESET BUTTON ==============
+            resetBtn.addEventListener('click', resetAll);
+            resetBtn.addEventListener('touchend', function(e) {
+                // prevent the touchend from triggering a swipe
+                e.stopPropagation();
+                resetAll();
+            });
+
+            // ============== ATTACH EVENTS ==============
+            const app = document.getElementById('scoreboard-app');
+
+            // Touch
+            app.addEventListener('touchstart', handleTouchStart, { passive: true });
+            app.addEventListener('touchmove', handleTouchMove, { passive: false });
+            app.addEventListener('touchend', handleTouchEnd, { passive: true });
+            app.addEventListener('touchcancel', handleTouchCancel, { passive: true });
+
+            // Mouse (desktop testing)
+            app.addEventListener('mousedown', handleMouseDown);
+            app.addEventListener('mousemove', handleMouseMove);
+            app.addEventListener('mouseup', handleMouseUp);
+            app.addEventListener('mouseleave', function() {
+                if (mouseActive) resetMouse();
+            });
+
+            // ============== SCREEN ORIENTATION LOCK (if available) ==============
+            if (screen.orientation && screen.orientation.lock) {
+                screen.orientation.lock('landscape').catch(function() {
+                    // silently fail – not all browsers allow locking
+                });
+            }
+
+            // ============== PREVENT CONTEXT MENU ==============
+            app.addEventListener('contextmenu', function(e) {
+                e.preventDefault();
+            });
+
+            // ============== DEBUG (optional) ==============
+            // ============== SERVICE WORKER REGISTRATION ==============
+            if ('serviceWorker' in navigator) {
+                window.addEventListener('load', function() {
+                    navigator.serviceWorker.register('service-worker.js')
+                        .then(function(reg) {
+                            console.log('✅ Service Worker registered');
+                        })
+                        .catch(function(err) {
+                            console.log('❌ Service Worker registration failed:', err);
+                        });
+                });
+            }
+
+            console.log('🏀 Спортивное Табло запущено!');
+            console.log('📱 Свайпните сверху вниз на любой половине, чтобы увеличить счёт.');
+
+        })();
+</script>
+</body>
+</html>
